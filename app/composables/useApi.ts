@@ -1,6 +1,4 @@
-import type { UseFetchOptions } from 'nuxt/app'
-
-export function useApi<T>(path: string, options: UseFetchOptions<T> = {}) {
+export function useApi<T>(path: string, options: Record<string, unknown> = {}) {
   const config = useRuntimeConfig()
 
   return useFetch<T>(path, {
@@ -9,7 +7,7 @@ export function useApi<T>(path: string, options: UseFetchOptions<T> = {}) {
       Authorization: `Bearer ${config.public.apiKey}`
     },
     ...options
-  })
+  } as any)
 }
 
 export function $api<T>(path: string, options: Parameters<typeof $fetch>[1] = {}) {

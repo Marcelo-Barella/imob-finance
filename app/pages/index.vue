@@ -2,6 +2,10 @@
   <div class="dashboard">
     <p class="page-description">Visao geral das financas imobiliarias.</p>
 
+    <div v-if="summaryError" class="error-banner">
+      Erro ao carregar resumo financeiro. Tente novamente mais tarde.
+    </div>
+
     <div class="stats-grid">
       <div class="stat-card stat-card--success">
         <div class="stat-header">
@@ -13,8 +17,10 @@
             </svg>
           </div>
         </div>
-        <span class="stat-value">{{ formatCurrency(184750) }}</span>
-        <span class="stat-change stat-change--positive">+12.5% vs mes anterior</span>
+        <span v-if="summaryPending" class="stat-value"><span class="skeleton skeleton--value" /></span>
+        <span v-else class="stat-value">{{ formatCurrency(summary?.totalEntradas ?? 0) }}</span>
+        <!-- UNMATCHED: No historical comparison endpoint available for percentage change -->
+        <span class="stat-change stat-change--positive">--</span>
       </div>
 
       <div class="stat-card stat-card--danger">
@@ -27,8 +33,10 @@
             </svg>
           </div>
         </div>
-        <span class="stat-value">{{ formatCurrency(97320) }}</span>
-        <span class="stat-change stat-change--negative">+8.3% vs mes anterior</span>
+        <span v-if="summaryPending" class="stat-value"><span class="skeleton skeleton--value" /></span>
+        <span v-else class="stat-value">{{ formatCurrency(summary?.totalSaidas ?? 0) }}</span>
+        <!-- UNMATCHED: No historical comparison endpoint available for percentage change -->
+        <span class="stat-change stat-change--negative">--</span>
       </div>
 
       <div class="stat-card stat-card--info">
@@ -41,10 +49,13 @@
             </svg>
           </div>
         </div>
-        <span class="stat-value">{{ formatCurrency(87430) }}</span>
-        <span class="stat-change stat-change--positive">+18.2% vs mes anterior</span>
+        <span v-if="summaryPending" class="stat-value"><span class="skeleton skeleton--value" /></span>
+        <span v-else class="stat-value">{{ formatCurrency(summary?.balance ?? 0) }}</span>
+        <!-- UNMATCHED: No historical comparison endpoint available for percentage change -->
+        <span class="stat-change stat-change--positive">--</span>
       </div>
 
+      <!-- UNMATCHED: No properties/imoveis endpoint exists; keeping card with static placeholder -->
       <div class="stat-card stat-card--warning">
         <div class="stat-header">
           <span class="stat-label">Imoveis Ativos</span>
@@ -55,8 +66,8 @@
             </svg>
           </div>
         </div>
-        <span class="stat-value">42</span>
-        <span class="stat-change">3 novos este mes</span>
+        <span class="stat-value">--</span>
+        <span class="stat-change">--</span>
       </div>
     </div>
 
@@ -67,39 +78,32 @@
           <NuxtLink to="/contas-a-receber" class="card-action">Ver todas</NuxtLink>
         </div>
         <div class="card-body">
-          <table class="data-table" role="table">
+          <div v-if="entradasError" class="error-message">
+            Erro ao carregar receitas.
+          </div>
+          <table v-else class="data-table" role="table">
             <thead>
               <tr>
                 <th scope="col">Imovel</th>
                 <th scope="col">Inquilino</th>
                 <th scope="col">Valor</th>
-                <th scope="col">Status</th>
+                <th scope="col">Data</th>
               </tr>
             </thead>
-            <tbody>
-              <tr>
-                <td>Apt 301 - Ed. Aurora</td>
-                <td>Maria Silva</td>
-                <td>{{ formatCurrency(2800) }}</td>
-                <td><span class="badge badge--success">Pago</span></td>
+            <tbody v-if="entradasPending">
+              <tr v-for="i in 4" :key="i">
+                <td><span class="skeleton skeleton--text" /></td>
+                <td><span class="skeleton skeleton--text" /></td>
+                <td><span class="skeleton skeleton--text-sm" /></td>
+                <td><span class="skeleton skeleton--text-sm" /></td>
               </tr>
-              <tr>
-                <td>Sala 12 - Centro Emp.</td>
-                <td>Tech Solutions Ltda</td>
-                <td>{{ formatCurrency(5400) }}</td>
-                <td><span class="badge badge--success">Pago</span></td>
-              </tr>
-              <tr>
-                <td>Casa 7 - Cond. Verde</td>
-                <td>Joao Santos</td>
-                <td>{{ formatCurrency(3200) }}</td>
-                <td><span class="badge badge--warning">Pendente</span></td>
-              </tr>
-              <tr>
-                <td>Apt 502 - Ed. Sol</td>
-                <td>Ana Oliveira</td>
-                <td>{{ formatCurrency(1950) }}</td>
-                <td><span class="badge badge--danger">Atrasado</span></td>
+            </tbody>
+            <tbody v-else>
+              <tr v-for="entrada in recentEntradas" :key="entrada.id">
+                <td>{{ entrada.description }}</td>
+                <td>{{ entrada.source ?? '--' }}</td>
+                <td>{{ formatCurrency(entrada.amount) }}</td>
+                <td>{{ formatDate(entrada.date) }}</td>
               </tr>
             </tbody>
           </table>
@@ -112,39 +116,32 @@
           <NuxtLink to="/contas-a-pagar" class="card-action">Ver todas</NuxtLink>
         </div>
         <div class="card-body">
-          <table class="data-table" role="table">
+          <div v-if="saidasError" class="error-message">
+            Erro ao carregar despesas.
+          </div>
+          <table v-else class="data-table" role="table">
             <thead>
               <tr>
                 <th scope="col">Descricao</th>
                 <th scope="col">Categoria</th>
                 <th scope="col">Valor</th>
-                <th scope="col">Status</th>
+                <th scope="col">Data</th>
               </tr>
             </thead>
-            <tbody>
-              <tr>
-                <td>IPTU - Ed. Aurora</td>
-                <td>Impostos</td>
-                <td>{{ formatCurrency(4200) }}</td>
-                <td><span class="badge badge--success">Pago</span></td>
+            <tbody v-if="saidasPending">
+              <tr v-for="i in 4" :key="i">
+                <td><span class="skeleton skeleton--text" /></td>
+                <td><span class="skeleton skeleton--text" /></td>
+                <td><span class="skeleton skeleton--text-sm" /></td>
+                <td><span class="skeleton skeleton--text-sm" /></td>
               </tr>
-              <tr>
-                <td>Manutencao - Cond. Verde</td>
-                <td>Manutencao</td>
-                <td>{{ formatCurrency(1850) }}</td>
-                <td><span class="badge badge--warning">Pendente</span></td>
-              </tr>
-              <tr>
-                <td>Seguro - Ed. Sol</td>
-                <td>Seguros</td>
-                <td>{{ formatCurrency(3600) }}</td>
-                <td><span class="badge badge--success">Pago</span></td>
-              </tr>
-              <tr>
-                <td>Comissao - Corretor</td>
-                <td>Comissoes</td>
-                <td>{{ formatCurrency(7500) }}</td>
-                <td><span class="badge badge--danger">Atrasado</span></td>
+            </tbody>
+            <tbody v-else>
+              <tr v-for="saida in recentSaidas" :key="saida.id">
+                <td>{{ saida.description }}</td>
+                <td>{{ saida.category ?? '--' }}</td>
+                <td>{{ formatCurrency(saida.amount) }}</td>
+                <td>{{ formatDate(saida.date) }}</td>
               </tr>
             </tbody>
           </table>
@@ -156,6 +153,29 @@
 
 <script setup lang="ts">
 const { formatCurrency } = useFinance()
+
+const { data: summary, pending: summaryPending, error: summaryError } = useFinancialSummary()
+const { data: entradas, pending: entradasPending, error: entradasError } = useEntradas()
+const { data: saidas, pending: saidasPending, error: saidasError } = useSaidas()
+
+const recentEntradas = computed(() => {
+  if (!entradas.value) return []
+  return [...entradas.value]
+    .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
+    .slice(0, 4)
+})
+
+const recentSaidas = computed(() => {
+  if (!saidas.value) return []
+  return [...saidas.value]
+    .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
+    .slice(0, 4)
+})
+
+function formatDate(dateStr: string): string {
+  const date = new Date(dateStr)
+  return new Intl.DateTimeFormat('pt-BR').format(date)
+}
 </script>
 
 <style scoped>
@@ -342,6 +362,53 @@ const { formatCurrency } = useFinance()
 .badge--danger {
   background: var(--color-danger-light);
   color: #991b1b;
+}
+
+.error-banner {
+  background: var(--color-danger-light, #fef2f2);
+  color: #991b1b;
+  padding: var(--spacing-4) var(--spacing-6);
+  border-radius: var(--radius-md);
+  margin-bottom: var(--spacing-6);
+  font-size: var(--font-size-sm);
+  border: 1px solid var(--color-danger, #fecaca);
+}
+
+.error-message {
+  padding: var(--spacing-6);
+  color: #991b1b;
+  font-size: var(--font-size-sm);
+  text-align: center;
+}
+
+.skeleton {
+  display: inline-block;
+  background: linear-gradient(90deg, var(--color-border, #e5e7eb) 25%, var(--color-border-light, #f3f4f6) 50%, var(--color-border, #e5e7eb) 75%);
+  background-size: 200% 100%;
+  animation: skeleton-pulse 1.5s ease-in-out infinite;
+  border-radius: var(--radius-sm, 4px);
+  vertical-align: middle;
+}
+
+.skeleton--value {
+  width: 120px;
+  height: 28px;
+}
+
+.skeleton--text {
+  width: 100%;
+  height: 16px;
+  max-width: 140px;
+}
+
+.skeleton--text-sm {
+  width: 80px;
+  height: 16px;
+}
+
+@keyframes skeleton-pulse {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
 }
 
 @media (max-width: 1200px) {
