@@ -3,6 +3,7 @@
     <p class="page-description">Visao geral das metricas financeiras mensais.</p>
 
     <div class="metrics-grid">
+      <!-- UNMATCHED: no occupancy endpoint -->
       <div class="metric-card">
         <div class="metric-header">
           <h3 class="metric-title">Taxa de Ocupacao</h3>
@@ -34,6 +35,7 @@
         </div>
       </div>
 
+      <!-- UNMATCHED: no delinquency endpoint -->
       <div class="metric-card">
         <div class="metric-header">
           <h3 class="metric-title">Taxa de Inadimplencia</h3>
@@ -70,29 +72,33 @@
           <h3 class="metric-title">Margem Operacional</h3>
         </div>
         <div class="metric-body">
-          <div class="progress-ring">
-            <svg viewBox="0 0 120 120" class="progress-svg" aria-hidden="true">
-              <circle cx="60" cy="60" r="50" fill="none" stroke="var(--color-border)" stroke-width="10" />
-              <circle cx="60" cy="60" r="50" fill="none" stroke="var(--color-accent)" stroke-width="10"
-                stroke-dasharray="314" stroke-dashoffset="166" stroke-linecap="round"
-                transform="rotate(-90 60 60)" />
-            </svg>
-            <span class="progress-value">47%</span>
-          </div>
-          <div class="metric-details">
-            <div class="detail-item">
-              <span class="detail-label">Receita</span>
-              <span class="detail-value">{{ formatCurrency(184750) }}</span>
+          <div v-if="summaryPending" class="loading-state">Carregando...</div>
+          <div v-else-if="summaryError" class="error-state">Erro ao carregar dados</div>
+          <template v-else>
+            <div class="progress-ring">
+              <svg viewBox="0 0 120 120" class="progress-svg" aria-hidden="true">
+                <circle cx="60" cy="60" r="50" fill="none" stroke="var(--color-border)" stroke-width="10" />
+                <circle cx="60" cy="60" r="50" fill="none" stroke="var(--color-accent)" stroke-width="10"
+                  stroke-dasharray="314" :stroke-dashoffset="margemOffset" stroke-linecap="round"
+                  transform="rotate(-90 60 60)" />
+              </svg>
+              <span class="progress-value">{{ margemPercent }}%</span>
             </div>
-            <div class="detail-item">
-              <span class="detail-label">Despesa</span>
-              <span class="detail-value">{{ formatCurrency(97320) }}</span>
+            <div class="metric-details">
+              <div class="detail-item">
+                <span class="detail-label">Receita</span>
+                <span class="detail-value">{{ formatCurrency(summary?.totalEntradas ?? 0) }}</span>
+              </div>
+              <div class="detail-item">
+                <span class="detail-label">Despesa</span>
+                <span class="detail-value">{{ formatCurrency(summary?.totalSaidas ?? 0) }}</span>
+              </div>
+              <div class="detail-item">
+                <span class="detail-label">Lucro</span>
+                <span class="detail-value">{{ formatCurrency(summary?.balance ?? 0) }}</span>
+              </div>
             </div>
-            <div class="detail-item">
-              <span class="detail-label">Lucro</span>
-              <span class="detail-value">{{ formatCurrency(87430) }}</span>
-            </div>
-          </div>
+          </template>
         </div>
       </div>
     </div>
@@ -102,29 +108,33 @@
         <h3 class="card-title">Evolucao Mensal</h3>
       </div>
       <div class="card-body">
-        <div class="chart-bars">
-          <div v-for="month in monthlyData" :key="month.label" class="chart-column">
-            <div class="bar-group">
-              <div class="bar bar--income" :style="{ height: `${(month.income / maxValue) * 160}px` }" :aria-label="`Receita ${month.label}: ${formatCurrency(month.income)}`">
-                <span class="bar-tooltip">{{ formatCurrency(month.income) }}</span>
+        <div v-if="chartPending" class="loading-state">Carregando...</div>
+        <div v-else-if="chartError" class="error-state">Erro ao carregar dados</div>
+        <template v-else>
+          <div class="chart-bars">
+            <div v-for="month in monthlyData" :key="month.key" class="chart-column">
+              <div class="bar-group">
+                <div class="bar bar--income" :style="{ height: `${(month.income / maxValue) * 160}px` }" :aria-label="`Receita ${month.label}: ${formatCurrency(month.income)}`">
+                  <span class="bar-tooltip">{{ formatCurrency(month.income) }}</span>
+                </div>
+                <div class="bar bar--expense" :style="{ height: `${(month.expense / maxValue) * 160}px` }" :aria-label="`Despesa ${month.label}: ${formatCurrency(month.expense)}`">
+                  <span class="bar-tooltip">{{ formatCurrency(month.expense) }}</span>
+                </div>
               </div>
-              <div class="bar bar--expense" :style="{ height: `${(month.expense / maxValue) * 160}px` }" :aria-label="`Despesa ${month.label}: ${formatCurrency(month.expense)}`">
-                <span class="bar-tooltip">{{ formatCurrency(month.expense) }}</span>
-              </div>
+              <span class="chart-label">{{ month.label }}</span>
             </div>
-            <span class="chart-label">{{ month.label }}</span>
           </div>
-        </div>
-        <div class="chart-legend">
-          <div class="legend-item">
-            <span class="legend-dot legend-dot--income"></span>
-            <span>Receitas</span>
+          <div class="chart-legend">
+            <div class="legend-item">
+              <span class="legend-dot legend-dot--income"></span>
+              <span>Receitas</span>
+            </div>
+            <div class="legend-item">
+              <span class="legend-dot legend-dot--expense"></span>
+              <span>Despesas</span>
+            </div>
           </div>
-          <div class="legend-item">
-            <span class="legend-dot legend-dot--expense"></span>
-            <span>Despesas</span>
-          </div>
-        </div>
+        </template>
       </div>
     </div>
   </div>
@@ -133,16 +143,28 @@
 <script setup lang="ts">
 const { formatCurrency } = useFinance()
 
-const monthlyData = [
-  { label: 'Out', income: 156000, expense: 89000 },
-  { label: 'Nov', income: 168000, expense: 92000 },
-  { label: 'Dez', income: 172000, expense: 105000 },
-  { label: 'Jan', income: 164000, expense: 88000 },
-  { label: 'Fev', income: 178000, expense: 95000 },
-  { label: 'Mar', income: 184750, expense: 97320 },
-]
+const { data: summary, pending: summaryPending, error: summaryError } = useFinancialSummary()
+const { data: entradas, pending: entradasPending, error: entradasError } = useEntradas()
+const { data: saidas, pending: saidasPending, error: saidasError } = useSaidas()
 
-const maxValue = computed(() => Math.max(...monthlyData.map(m => Math.max(m.income, m.expense))))
+const CIRCUMFERENCE = 314
+
+const margemPercent = computed(() => {
+  if (!summary.value || summary.value.totalEntradas === 0) return 0
+  return Math.round(summary.value.balance / summary.value.totalEntradas * 100)
+})
+
+const margemOffset = computed(() => CIRCUMFERENCE * (1 - margemPercent.value / 100))
+
+const { monthlyData } = useMonthlyAggregation(entradas, saidas)
+
+const chartPending = computed(() => entradasPending.value || saidasPending.value)
+const chartError = computed(() => entradasError.value || saidasError.value)
+
+const maxValue = computed(() => {
+  if (monthlyData.value.length === 0) return 1
+  return Math.max(...monthlyData.value.map(m => Math.max(m.income, m.expense)))
+})
 </script>
 
 <style scoped>
@@ -342,6 +364,18 @@ const maxValue = computed(() => Math.max(...monthlyData.map(m => Math.max(m.inco
 
 .legend-dot--income { background: var(--color-success); }
 .legend-dot--expense { background: var(--color-danger); }
+
+.loading-state,
+.error-state {
+  padding: var(--spacing-8);
+  text-align: center;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
+
+.error-state {
+  color: var(--color-danger);
+}
 
 @media (max-width: 1200px) {
   .metrics-grid { grid-template-columns: 1fr; }

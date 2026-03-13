@@ -2,94 +2,137 @@
   <div class="page-totals">
     <p class="page-description">Resumo consolidado mensal e anual.</p>
 
-    <div class="totals-highlight">
-      <div class="highlight-card highlight-card--primary">
-        <span class="highlight-label">Receita Anual (2026)</span>
-        <span class="highlight-value">{{ formatCurrency(1022750) }}</span>
-        <span class="highlight-sub">Projecao: {{ formatCurrency(2210000) }}</span>
+    <div v-if="loading" class="loading-state">Carregando...</div>
+    <div v-else-if="hasError" class="error-state">Erro ao carregar dados</div>
+    <template v-else>
+      <div class="totals-highlight">
+        <div class="highlight-card highlight-card--primary">
+          <span class="highlight-label">Receita Anual ({{ currentYear }})</span>
+          <span class="highlight-value">{{ formatCurrency(annualIncome) }}</span>
+          <span class="highlight-sub">Projecao: {{ formatCurrency(projectedIncome) }}</span>
+        </div>
+        <div class="highlight-card highlight-card--accent">
+          <span class="highlight-label">Despesa Anual ({{ currentYear }})</span>
+          <span class="highlight-value">{{ formatCurrency(annualExpense) }}</span>
+          <span class="highlight-sub">Projecao: {{ formatCurrency(projectedExpense) }}</span>
+        </div>
+        <div class="highlight-card highlight-card--success">
+          <span class="highlight-label">Lucro Anual ({{ currentYear }})</span>
+          <span class="highlight-value">{{ formatCurrency(annualIncome - annualExpense) }}</span>
+          <span class="highlight-sub">Margem: {{ annualIncome > 0 ? ((annualIncome - annualExpense) / annualIncome * 100).toFixed(1) : '0.0' }}%</span>
+        </div>
       </div>
-      <div class="highlight-card highlight-card--accent">
-        <span class="highlight-label">Despesa Anual (2026)</span>
-        <span class="highlight-value">{{ formatCurrency(566320) }}</span>
-        <span class="highlight-sub">Projecao: {{ formatCurrency(1167840) }}</span>
-      </div>
-      <div class="highlight-card highlight-card--success">
-        <span class="highlight-label">Lucro Anual (2026)</span>
-        <span class="highlight-value">{{ formatCurrency(456430) }}</span>
-        <span class="highlight-sub">Margem: 44.6%</span>
-      </div>
-    </div>
 
-    <div class="card">
-      <div class="card-header">
-        <h3 class="card-title">Totais Mensais - 2026</h3>
+      <div class="card">
+        <div class="card-header">
+          <h3 class="card-title">Totais Mensais - {{ currentYear }}</h3>
+        </div>
+        <div class="card-body">
+          <table class="data-table" role="table">
+            <thead>
+              <tr>
+                <th scope="col">Mes</th>
+                <th scope="col" class="th-number">Receitas</th>
+                <th scope="col" class="th-number">Despesas</th>
+                <th scope="col" class="th-number">Lucro</th>
+                <th scope="col" class="th-number">Margem</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="month in currentYearMonthly" :key="month.key">
+                <td class="cell-primary">{{ month.name }}</td>
+                <td class="cell-number cell-income">{{ formatCurrency(month.income) }}</td>
+                <td class="cell-number cell-expense">{{ formatCurrency(month.expense) }}</td>
+                <td class="cell-number cell-profit" :class="{ 'cell-profit--negative': month.income - month.expense < 0 }">
+                  {{ formatCurrency(month.income - month.expense) }}
+                </td>
+                <td class="cell-number">
+                  <span class="margin-indicator" :class="marginClass(month)">
+                    {{ month.income > 0 ? ((month.income - month.expense) / month.income * 100).toFixed(1) : '0.0' }}%
+                  </span>
+                </td>
+              </tr>
+            </tbody>
+            <tfoot>
+              <tr>
+                <td class="cell-primary">Total</td>
+                <td class="cell-number cell-income">{{ formatCurrency(totalIncome) }}</td>
+                <td class="cell-number cell-expense">{{ formatCurrency(totalExpense) }}</td>
+                <td class="cell-number cell-profit">{{ formatCurrency(totalIncome - totalExpense) }}</td>
+                <td class="cell-number">
+                  <span class="margin-indicator" :class="totalMarginClass">
+                    {{ totalIncome > 0 ? ((totalIncome - totalExpense) / totalIncome * 100).toFixed(1) : '0.0' }}%
+                  </span>
+                </td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
       </div>
-      <div class="card-body">
-        <table class="data-table" role="table">
-          <thead>
-            <tr>
-              <th scope="col">Mes</th>
-              <th scope="col" class="th-number">Receitas</th>
-              <th scope="col" class="th-number">Despesas</th>
-              <th scope="col" class="th-number">Lucro</th>
-              <th scope="col" class="th-number">Margem</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="month in monthlyTotals" :key="month.name">
-              <td class="cell-primary">{{ month.name }}</td>
-              <td class="cell-number cell-income">{{ formatCurrency(month.income) }}</td>
-              <td class="cell-number cell-expense">{{ formatCurrency(month.expense) }}</td>
-              <td class="cell-number cell-profit" :class="{ 'cell-profit--negative': month.income - month.expense < 0 }">
-                {{ formatCurrency(month.income - month.expense) }}
-              </td>
-              <td class="cell-number">
-                <span class="margin-indicator" :class="marginClass(month)">
-                  {{ ((month.income - month.expense) / month.income * 100).toFixed(1) }}%
-                </span>
-              </td>
-            </tr>
-          </tbody>
-          <tfoot>
-            <tr>
-              <td class="cell-primary">Total</td>
-              <td class="cell-number cell-income">{{ formatCurrency(totalIncome) }}</td>
-              <td class="cell-number cell-expense">{{ formatCurrency(totalExpense) }}</td>
-              <td class="cell-number cell-profit">{{ formatCurrency(totalIncome - totalExpense) }}</td>
-              <td class="cell-number">
-                <span class="margin-indicator margin-indicator--good">
-                  {{ ((totalIncome - totalExpense) / totalIncome * 100).toFixed(1) }}%
-                </span>
-              </td>
-            </tr>
-          </tfoot>
-        </table>
-      </div>
-    </div>
+    </template>
   </div>
 </template>
 
 <script setup lang="ts">
 const { formatCurrency } = useFinance()
 
-const monthlyTotals = [
-  { name: 'Janeiro', income: 164000, expense: 88000 },
-  { name: 'Fevereiro', income: 178000, expense: 95000 },
-  { name: 'Marco', income: 184750, expense: 97320 },
-  { name: 'Abril', income: 168000, expense: 91000 },
-  { name: 'Maio', income: 172000, expense: 98000 },
-  { name: 'Junho', income: 156000, expense: 97000 },
-]
+const { data: entradas, pending: entradasPending, error: entradasError } = useEntradas()
+const { data: saidas, pending: saidasPending, error: saidasError } = useSaidas()
 
-const totalIncome = computed(() => monthlyTotals.reduce((s, m) => s + m.income, 0))
-const totalExpense = computed(() => monthlyTotals.reduce((s, m) => s + m.expense, 0))
+const loading = computed(() => entradasPending.value || saidasPending.value)
+const hasError = computed(() => entradasError.value || saidasError.value)
+
+const currentYear = new Date().getFullYear()
+
+const { monthlyData } = useMonthlyAggregation(entradas, saidas)
+
+const currentYearMonthly = computed(() =>
+  monthlyData.value.filter(m => m.key.startsWith(String(currentYear)))
+)
+
+const annualIncome = computed(() =>
+  (entradas.value ?? [])
+    .filter(e => new Date(e.date).getFullYear() === currentYear)
+    .reduce((sum, e) => sum + e.amount, 0)
+)
+
+const annualExpense = computed(() =>
+  (saidas.value ?? [])
+    .filter(s => new Date(s.date).getFullYear() === currentYear)
+    .reduce((sum, s) => sum + s.amount, 0)
+)
+
+const monthsElapsed = computed(() => {
+  const now = new Date()
+  return now.getFullYear() === currentYear ? now.getMonth() + 1 : 12
+})
+
+const projectedIncome = computed(() =>
+  monthsElapsed.value > 0 ? (annualIncome.value / monthsElapsed.value) * 12 : 0
+)
+
+const projectedExpense = computed(() =>
+  monthsElapsed.value > 0 ? (annualExpense.value / monthsElapsed.value) * 12 : 0
+)
+
+const totalIncome = computed(() => currentYearMonthly.value.reduce((s, m) => s + m.income, 0))
+const totalExpense = computed(() => currentYearMonthly.value.reduce((s, m) => s + m.expense, 0))
 
 function marginClass(month: { income: number; expense: number }) {
+  if (month.income === 0) return 'margin-indicator--low'
   const margin = (month.income - month.expense) / month.income
   if (margin >= 0.45) return 'margin-indicator--good'
   if (margin >= 0.3) return 'margin-indicator--ok'
   return 'margin-indicator--low'
 }
+
+const totalMarginClass = computed(() => {
+  if (totalIncome.value === 0) return 'margin-indicator--low'
+  const margin = (totalIncome.value - totalExpense.value) / totalIncome.value
+  if (margin >= 0.45) return 'margin-indicator--good'
+  if (margin >= 0.3) return 'margin-indicator--ok'
+  return 'margin-indicator--low'
+})
 </script>
 
 <style scoped>
@@ -217,6 +260,18 @@ function marginClass(month: { income: number; expense: number }) {
 .margin-indicator--good { background: var(--color-success-light); color: #065f46; }
 .margin-indicator--ok { background: var(--color-warning-light); color: #92400e; }
 .margin-indicator--low { background: var(--color-danger-light); color: #991b1b; }
+
+.loading-state,
+.error-state {
+  padding: var(--spacing-8);
+  text-align: center;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
+
+.error-state {
+  color: var(--color-danger);
+}
 
 @media (max-width: 1200px) {
   .totals-highlight { grid-template-columns: 1fr; }
