@@ -4,6 +4,12 @@ export default defineNuxtConfig({
   devtools: { enabled: true },
   modules: ['@nuxt/test-utils/module'],
   css: ['~/assets/css/main.css'],
+  runtimeConfig: {
+    public: {
+      apiBaseUrl: 'http://localhost:3000',
+      apiKey: '',
+    },
+  },
   app: {
     head: {
       title: 'imob-finance',

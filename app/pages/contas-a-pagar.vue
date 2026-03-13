@@ -2,74 +2,111 @@
   <div class="page-payables">
     <p class="page-description">Gerenciamento de contas a pagar e despesas operacionais.</p>
 
-    <div class="summary-row">
-      <div class="summary-item">
-        <span class="summary-label">Total a Pagar</span>
-        <span class="summary-value">{{ formatCurrency(97320) }}</span>
-      </div>
-      <div class="summary-item">
-        <span class="summary-label">Pago este Mes</span>
-        <span class="summary-value summary-value--success">{{ formatCurrency(68150) }}</span>
-      </div>
-      <div class="summary-item">
-        <span class="summary-label">Pendente</span>
-        <span class="summary-value summary-value--warning">{{ formatCurrency(21670) }}</span>
-      </div>
-      <div class="summary-item">
-        <span class="summary-label">Vencido</span>
-        <span class="summary-value summary-value--danger">{{ formatCurrency(7500) }}</span>
-      </div>
+    <div v-if="summaryPending || saidasPending" class="loading-state">
+      <span class="loading-spinner" />
+      <span>Carregando dados...</span>
     </div>
 
-    <div class="card">
-      <div class="card-header">
-        <h3 class="card-title">Despesas</h3>
-        <div class="card-filters">
-          <button class="filter-btn filter-btn--active">Todos</button>
-          <button class="filter-btn">Pagos</button>
-          <button class="filter-btn">Pendentes</button>
-          <button class="filter-btn">Vencidos</button>
+    <div v-else-if="summaryError || saidasError" class="error-state">
+      <p class="error-message">Erro ao carregar dados: {{ summaryError?.message || saidasError?.message }}</p>
+      <button class="retry-btn" @click="refresh()">Tentar novamente</button>
+    </div>
+
+    <template v-else>
+      <div class="summary-row">
+        <div class="summary-item">
+          <span class="summary-label">Total a Pagar</span>
+          <span class="summary-value">{{ formatCurrency(summary?.totalSaidas ?? 0) }}</span>
+        </div>
+        <div class="summary-item">
+          <!-- UNMATCHED: Pago este Mes has no backend equivalent -->
+          <span class="summary-label">Pago este Mes</span>
+          <span class="summary-value summary-value--success">N/A</span>
+        </div>
+        <div class="summary-item">
+          <!-- UNMATCHED: Pendente has no backend equivalent -->
+          <span class="summary-label">Pendente</span>
+          <span class="summary-value summary-value--warning">N/A</span>
+        </div>
+        <div class="summary-item">
+          <!-- UNMATCHED: Vencido has no backend equivalent -->
+          <span class="summary-label">Vencido</span>
+          <span class="summary-value summary-value--danger">N/A</span>
         </div>
       </div>
-      <div class="card-body">
-        <table class="data-table" role="table">
-          <thead>
-            <tr>
-              <th scope="col">Descricao</th>
-              <th scope="col">Categoria</th>
-              <th scope="col">Vencimento</th>
-              <th scope="col">Valor</th>
-              <th scope="col">Status</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="item in payables" :key="item.id">
-              <td class="cell-primary">{{ item.description }}</td>
-              <td><span class="category-tag">{{ item.category }}</span></td>
-              <td>{{ item.dueDate }}</td>
-              <td class="cell-number">{{ formatCurrency(item.amount) }}</td>
-              <td><span class="badge" :class="`badge--${item.statusType}`">{{ item.status }}</span></td>
-            </tr>
-          </tbody>
-        </table>
+
+      <div class="card">
+        <div class="card-header">
+          <h3 class="card-title">Despesas</h3>
+          <div class="card-filters">
+            <button class="filter-btn filter-btn--active">Todos</button>
+          </div>
+        </div>
+        <div class="card-body">
+          <table class="data-table" role="table">
+            <thead>
+              <tr>
+                <th scope="col">Descricao</th>
+                <th scope="col">Categoria</th>
+                <th scope="col">Data</th>
+                <th scope="col">Valor</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-if="!payables.length">
+                <td colspan="4" class="empty-state">Nenhuma despesa encontrada.</td>
+              </tr>
+              <tr v-for="item in payables" :key="item.id">
+                <td class="cell-primary">{{ item.description }}</td>
+                <td><span class="category-tag">{{ item.category ?? '—' }}</span></td>
+                <td>{{ item.date }}</td>
+                <td class="cell-number">{{ formatCurrency(item.amount) }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
       </div>
-    </div>
+    </template>
   </div>
 </template>
 
 <script setup lang="ts">
+interface PayableDisplay {
+  id: string
+  description: string
+  category: string | null
+  date: string
+  amount: number
+  // UNMATCHED: status field has no backend equivalent
+}
+
 const { formatCurrency } = useFinance()
 
-const payables = [
-  { id: 1, description: 'IPTU - Ed. Aurora', category: 'Impostos', dueDate: '10/03/2026', amount: 4200, status: 'Pago', statusType: 'success' },
-  { id: 2, description: 'Manutencao - Cond. Verde', category: 'Manutencao', dueDate: '15/03/2026', amount: 1850, status: 'Pendente', statusType: 'warning' },
-  { id: 3, description: 'Seguro Predial - Ed. Sol', category: 'Seguros', dueDate: '05/03/2026', amount: 3600, status: 'Pago', statusType: 'success' },
-  { id: 4, description: 'Comissao - Corretor Silva', category: 'Comissoes', dueDate: '28/02/2026', amount: 7500, status: 'Vencido', statusType: 'danger' },
-  { id: 5, description: 'Energia - Shopping Sul', category: 'Utilidades', dueDate: '20/03/2026', amount: 2340, status: 'Pendente', statusType: 'warning' },
-  { id: 6, description: 'Condominio - Ed. Panorama', category: 'Condominio', dueDate: '08/03/2026', amount: 1890, status: 'Pago', statusType: 'success' },
-  { id: 7, description: 'Pintura - Apt 301', category: 'Manutencao', dueDate: '25/03/2026', amount: 4800, status: 'Pendente', statusType: 'warning' },
-  { id: 8, description: 'Honorarios Advocaticios', category: 'Juridico', dueDate: '12/03/2026', amount: 6500, status: 'Pago', statusType: 'success' },
-]
+const { data: saidas, pending: saidasPending, error: saidasError, refresh: refreshSaidas } = useSaidas()
+const { data: summary, pending: summaryPending, error: summaryError, refresh: refreshSummary } = useFinancialSummary()
+
+function formatDate(isoDate: string): string {
+  const d = new Date(isoDate)
+  const day = String(d.getDate()).padStart(2, '0')
+  const month = String(d.getMonth() + 1).padStart(2, '0')
+  const year = d.getFullYear()
+  return `${day}/${month}/${year}`
+}
+
+const payables = computed<PayableDisplay[]>(() => {
+  if (!saidas.value) return []
+  return saidas.value.map((s) => ({
+    id: s.id,
+    description: s.description,
+    category: s.category,
+    date: formatDate(s.date),
+    amount: s.amount,
+  }))
+})
+
+async function refresh() {
+  await Promise.all([refreshSaidas(), refreshSummary()])
+}
 </script>
 
 <style scoped>
@@ -110,6 +147,66 @@ const payables = [
 .summary-value--success { color: var(--color-success); }
 .summary-value--warning { color: var(--color-warning); }
 .summary-value--danger { color: var(--color-danger); }
+
+.loading-state {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-3);
+  justify-content: center;
+  padding: var(--spacing-8);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.loading-spinner {
+  width: 20px;
+  height: 20px;
+  border: 2px solid var(--color-border);
+  border-top-color: var(--color-accent);
+  border-radius: 50%;
+  animation: spin 0.6s linear infinite;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+.error-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--spacing-4);
+  padding: var(--spacing-8);
+}
+
+.error-message {
+  color: var(--color-danger);
+  font-size: var(--font-size-sm);
+}
+
+.retry-btn {
+  padding: var(--spacing-2) var(--spacing-4);
+  border: 1px solid var(--color-accent);
+  border-radius: var(--radius-md);
+  background: var(--color-accent);
+  color: var(--color-text-inverse);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  cursor: pointer;
+  font-family: var(--font-family);
+  transition: opacity var(--transition-fast);
+}
+
+.retry-btn:hover {
+  opacity: 0.9;
+}
+
+.empty-state {
+  text-align: center;
+  padding: var(--spacing-8) !important;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
 
 .card {
   background: var(--color-surface);
